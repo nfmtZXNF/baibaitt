@@ -597,6 +597,12 @@ async function handleOpenAiPresetChangedBefore(event) {
         return;
     }
 
+    // TauriTavern 的增量渲染会保留列表节点，并用渲染代次取消过期的异步渲染。
+    // 这里提前改字段和重建面板会与原生 renderNowAndRefresh 交错，留下已脱离 DOM 的 Vue 列表。
+    if (isPromptManagerUsingIncrementalRendering()) {
+        return;
+    }
+
     const preset = event?.preset;
 
     if (!preset || typeof preset !== 'object' || (!Array.isArray(preset.prompts) && !Array.isArray(preset.prompt_order))) {
@@ -624,12 +630,18 @@ async function handleOpenAiPresetChangedAfter() {
     }
 
     try {
-        if (!extensionState.openAiPresetSwitchEarlyRendered) {
+        const nativePresetRender = isPromptManagerUsingIncrementalRendering();
+
+        if (!nativePresetRender && !extensionState.openAiPresetSwitchEarlyRendered) {
             await renderPromptManagerListWithoutTokenStats();
             markPromptManagerTokensPending();
         }
 
-        suppressPromptManagerDebouncedRender();
+        // 原生 TT 的 AFTER 处理器会同步启动 render(false)，随后调用已打补丁的列表渲染。
+        // 不能再屏蔽 renderDebounced，否则隐藏面板恢复可见时需要的后续刷新也会丢失。
+        if (!nativePresetRender) {
+            suppressPromptManagerDebouncedRender();
+        }
         if (isPresetGroupingEnabled()) {
             syncPresetVuePromptListManagerState();
         }
@@ -650,6 +662,10 @@ function isPromptManagerReadyForFastPresetSwitch() {
         && promptManager.containerElement
         && promptManager.serviceSettings,
     );
+}
+
+function isPromptManagerUsingIncrementalRendering() {
+    return typeof promptManager?.renderNowAndRefresh === 'function';
 }
 
 function applyPromptManagerPresetFieldsEarly(preset) {
@@ -678,6 +694,15 @@ async function renderPromptManagerListWithoutTokenStats() {
     }
 
     installPresetVuePromptListRenderPatch();
+
+    if (isPromptManagerUsingIncrementalRendering()) {
+        promptManager.error = null;
+        await promptManager.render(false);
+        schedulePromptManagerDraggableInit();
+        flushPromptManagerTokenRefreshIfPendingVisible('prompt manager rendered');
+        return;
+    }
+
     const scrollContainer = promptManager.containerElement.closest('.scrollableInner');
     const scrollTop = scrollContainer?.scrollTop;
     const renderCycle = (extensionState.presetPromptManagerFastRenderCycle ?? 0) + 1;

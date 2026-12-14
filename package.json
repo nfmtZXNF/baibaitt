@@ -1,12 +1,13 @@
 {
   "name": "sillytavern-baibai-toolkit",
-  "version": "1.2.1",
+  "version": "1.2.1-tt.1",
   "private": true,
   "type": "module",
   "scripts": {
     "test:preset-backup-retention": "node --experimental-vm-modules --test scripts/test-preset-backup-retention.mjs",
     "test:generate-retry": "node --experimental-vm-modules --test scripts/test-generate-blacklist-retry.mjs",
     "test:preset-search": "node --experimental-vm-modules --test scripts/test-preset-entry-search.mjs",
+    "test:preset-switch-tt": "node --experimental-vm-modules --test scripts/test-preset-switch-tt.mjs",
     "test:pen": "vitest run",
     "typecheck:pen": "vue-tsc --noEmit -p tsconfig.json",
     "sync-version": "node scripts/sync-version.mjs",
