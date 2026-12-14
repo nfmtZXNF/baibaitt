@@ -6,14 +6,9 @@ import { defineConfig } from 'vite';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// 浏览器从 /scripts/extensions/third-party/<插件>/dist/index.js 加载,
-// import 宿主 ST 模块时需要算出从 dist/ 回到 ST public/ 根的相对路径。
-// `@sillytavern/scripts/xxx` -> `../../../../../scripts/xxx.js`,并标为 external,
-// ST 自身的代码不会被打进包里,运行时浏览器直接走相对路径。
-const relative_sillytavern_path = path.relative(
-  path.join(__dirname, 'dist'),
-  __dirname.substring(0, __dirname.lastIndexOf('public') + 'public'.length),
-);
+// 浏览器固定从 /scripts/extensions/third-party/<插件>/dist/index.js 加载。
+// 直接使用运行时目录深度,使仓库在 SillyTavern public/ 目录外也能正确构建。
+const relative_sillytavern_path = '../../../../..';
 
 // ST 已在全局挂载的第三方库,避免重复打包(本插件目前直接用全局 $/toastr,不 import)。
 const globals = {
