@@ -76,6 +76,8 @@ function installPresetUpdatePendingChangesGuard() {
             return;
         }
 
+        syncPresetVuePromptGroupsForPresetSave();
+
         if (!hasPendingPresetPromptChanges()) {
             void saveSettingsAfterOpenAiPresetUpdate(oai_settings?.preset_settings_openai);
             return;
@@ -1049,6 +1051,30 @@ function getPresetVuePromptGroupAssignmentsFromModel(model) {
     return assignments;
 }
 
+function syncPresetVuePromptGroupsForPresetSave() {
+    const manager = getPresetVuePromptListManagerState();
+
+    if (!manager.state) {
+        return false;
+    }
+
+    sanitizePresetVuePromptListModel(manager.state);
+    const promptOrderIds = promptManager?.getPromptOrderForCharacter?.(promptManager.activeCharacter) ?? [];
+    const currentPromptIds = promptOrderIds.map(entry => entry?.identifier).filter(Boolean);
+    const modelPromptIds = getPresetVuePromptFlatIds(manager.state);
+
+    if (
+        currentPromptIds.length !== modelPromptIds.length
+        || new Set(currentPromptIds).size !== currentPromptIds.length
+        || modelPromptIds.some(promptId => !currentPromptIds.includes(promptId))
+    ) {
+        return false;
+    }
+
+    savePresetVuePromptGroupAssignments(getPresetVuePromptGroupAssignmentsFromModel(manager.state));
+    return true;
+}
+
 function savePresetVuePromptGroupAssignments(assignments, { persist = true } = {}) {
     const groupState = getPresetPromptGroupState();
     const validPromptIds = new Set(getPresetVuePromptFlatIds());
@@ -1165,5 +1191,6 @@ export {
     syncCurrentOpenAiPresetCacheFromSettings,
     syncOpenAiPresetCacheFromSnapshot,
     syncOpenAiPromptManagerStateToSettings,
+    syncPresetVuePromptGroupsForPresetSave,
     updatePresetVuePromptItemEnabled,
 };

@@ -110,8 +110,8 @@ async function fetchRemoteManifestVersion() {
 
 function isVersionGreater(v1, v2) {
     if (!v1 || !v2) return false;
-    const parts1 = v1.split('.').map(Number);
-    const parts2 = v2.split('.').map(Number);
+    const parts1 = v1.split('-')[0].split('.').map(Number);
+    const parts2 = v2.split('-')[0].split('.').map(Number);
 
     for (let i = 0; i < Math.max(parts1.length, parts2.length); i++) {
         const p1 = parts1[i] || 0;
