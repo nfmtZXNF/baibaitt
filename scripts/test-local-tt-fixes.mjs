@@ -36,16 +36,19 @@ const flatIds = model => (model?.items ?? []).flatMap(item => {
     return [];
 });
 
-test('local TT version suffix does not produce a false update prompt', async () => {
+test('semver comparison handles local TT prereleases without false updates', async () => {
     const context = vm.createContext({});
     const updateCheck = await loadModule('features/updateCheck.js', context, {
-        './constants.js': { CURRENT_VERSION: '1.2.1-tt.3' },
+        './constants.js': { CURRENT_VERSION: '1.2.1-tt.4' },
     });
 
-    assert.equal(updateCheck.isVersionGreater('1.2.1', '1.2.1-tt.3'), false);
-    assert.equal(updateCheck.isVersionGreater('1.2.1-tt.4', '1.2.1-tt.3'), false);
-    assert.equal(updateCheck.isVersionGreater('1.2.2', '1.2.1-tt.3'), true);
-    assert.equal(updateCheck.isVersionGreater('1.2.0', '1.2.1-tt.3'), false);
+    assert.equal(updateCheck.isVersionGreater('1.2.1-tt.4', '1.2.1-tt.4'), false);
+    assert.equal(updateCheck.isVersionGreater('1.2.1-tt.3', '1.2.1-tt.4'), false);
+    assert.equal(updateCheck.isVersionGreater('1.2.1-tt.5', '1.2.1-tt.4'), true);
+    assert.equal(updateCheck.isVersionGreater('1.2.1-tt.10', '1.2.1-tt.4'), true);
+    assert.equal(updateCheck.isVersionGreater('1.2.1', '1.2.1-tt.4'), true);
+    assert.equal(updateCheck.isVersionGreater('1.2.2', '1.2.1-tt.4'), true);
+    assert.equal(updateCheck.isVersionGreater('1.2.0', '1.2.1-tt.4'), false);
 });
 
 async function presetHarness() {

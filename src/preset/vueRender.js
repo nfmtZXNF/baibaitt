@@ -509,21 +509,54 @@ function renderPresetVuePromptRow(h, item, { topLevel = false, groupChild = fals
     ]);
 }
 
+function isPresetPromptAttached(prompt) {
+    return Number.isInteger(INJECTION_POSITION.ATTACH_EXISTING)
+        && prompt?.injection_position === INJECTION_POSITION.ATTACH_EXISTING;
+}
+
+function isPresetPromptToolCall(prompt) {
+    return Boolean(
+        prompt?.role === 'assistant'
+        && Array.isArray(prompt.fields?.tool_calls)
+        && prompt.fields.tool_calls.length > 0,
+    );
+}
+
+function getPresetPromptRoleMeta(prompt) {
+    if (prompt?.role === 'system' && (prompt.marker || prompt.system_prompt)) {
+        return null;
+    }
+
+    if (isPresetPromptToolCall(prompt)) {
+        return { role: 'tool_call', roleIcon: 'fa-screwdriver-wrench', roleTitle: 'Prompt will be sent as a tool call' };
+    }
+
+    const roles = {
+        assistant: { role: 'assistant', roleIcon: 'fa-robot', roleTitle: 'Prompt will be sent as Assistant' },
+        user: { role: 'user', roleIcon: 'fa-user', roleTitle: 'Prompt will be sent as User' },
+        tool: { role: 'tool', roleIcon: 'fa-reply', roleTitle: 'Prompt will be sent as a tool result' },
+        tool_definition: { role: 'tool_definition', roleIcon: 'fa-toolbox', roleTitle: 'Prompt will be sent as a tool definition' },
+    };
+
+    return roles[prompt?.role] ?? null;
+}
+
+function formatPresetPromptAttachedLabel(prompt) {
+    const side = prompt?.attach_side === 'start' ? 'Prepend' : 'Append';
+    return `${side} to ${prompt?.attach_role ?? 'user'} ${prompt?.attach_index ?? 1}`;
+}
+
 function renderPresetVuePromptNameCell(h, prompt, prefix, { allowInspect = true, searchView = null } = {}) {
     const promptName = prompt.name ?? '';
     const nameContent = searchView ? renderPresetVuePromptSearchHighlight(h, promptName, searchView) : promptName;
+    const isAttachedPrompt = isPresetPromptAttached(prompt);
     const isMarkerPrompt = prompt.marker && prompt.injection_position !== INJECTION_POSITION.ABSOLUTE;
     const isSystemPrompt = !prompt.marker && prompt.system_prompt && prompt.injection_position !== INJECTION_POSITION.ABSOLUTE && !prompt.forbid_overrides;
     const isImportantPrompt = !prompt.marker && prompt.system_prompt && prompt.injection_position !== INJECTION_POSITION.ABSOLUTE && prompt.forbid_overrides;
-    const isUserPrompt = !prompt.marker && !prompt.system_prompt && prompt.injection_position !== INJECTION_POSITION.ABSOLUTE;
+    const isUserPrompt = !prompt.marker && !prompt.system_prompt && prompt.injection_position !== INJECTION_POSITION.ABSOLUTE && !isAttachedPrompt;
     const isInjectionPrompt = prompt.injection_position === INJECTION_POSITION.ABSOLUTE;
     const isOverriddenPrompt = Array.isArray(promptManager.overriddenPrompts) && promptManager.overriddenPrompts.includes(prompt.identifier);
-    const iconLookup = prompt.role === 'system' && (prompt.marker || prompt.system_prompt) ? '' : prompt.role;
-    const promptRoles = {
-        assistant: { roleIcon: 'fa-robot', roleTitle: 'Prompt will be sent as Assistant' },
-        user: { roleIcon: 'fa-user', roleTitle: 'Prompt will be sent as User' },
-    };
-    const role = promptRoles[iconLookup];
+    const role = getPresetPromptRoleMeta(prompt);
     const children = [];
 
     if (isMarkerPrompt) children.push(renderPresetVueIcon(h, 'fa-fw fa-solid fa-thumb-tack', 'Marker'), ' ');
@@ -531,6 +564,7 @@ function renderPresetVuePromptNameCell(h, prompt, prefix, { allowInspect = true,
     if (isImportantPrompt) children.push(renderPresetVueIcon(h, 'fa-fw fa-solid fa-star', 'Important Prompt'), ' ');
     if (isUserPrompt) children.push(renderPresetVueIcon(h, 'fa-fw fa-solid fa-asterisk', 'Preset Prompt'), ' ');
     if (isInjectionPrompt) children.push(renderPresetVueIcon(h, 'fa-fw fa-solid fa-syringe', 'In-Chat Injection'), ' ');
+    if (isAttachedPrompt) children.push(renderPresetVueIcon(h, 'fa-fw fa-solid fa-paperclip', 'Attached to Existing Message'), ' ');
 
     const canInspect = promptManager.isPromptInspectionAllowed?.(prompt);
     children.push(allowInspect && canInspect
@@ -542,7 +576,7 @@ function renderPresetVuePromptNameCell(h, prompt, prefix, { allowInspect = true,
 
     if (role) {
         children.push(' ', h('span', {
-            'data-role': prompt.role,
+            'data-role': role.role,
             class: `fa-xs fa-solid ${role.roleIcon}`,
             title: role.roleTitle,
         }));
@@ -550,6 +584,10 @@ function renderPresetVuePromptNameCell(h, prompt, prefix, { allowInspect = true,
 
     if (isInjectionPrompt) {
         children.push(' ', h('small', { class: 'prompt-manager-injection-depth' }, `@ ${prompt.injection_depth?.toString?.() ?? ''}`));
+    }
+
+    if (isAttachedPrompt) {
+        children.push(' ', h('small', { class: 'prompt-manager-injection-depth' }, formatPresetPromptAttachedLabel(prompt)));
     }
 
     if (isOverriddenPrompt) {
@@ -736,8 +774,12 @@ function renderNativePromptControlsHtml({ canDelete, canEdit, canToggle, isEnabl
 export {
     buildPresetVuePromptListItems,
     createPresetVuePromptListRootComponent,
+    formatPresetPromptAttachedLabel,
     formatPresetVuePromptGroupCount,
+    getPresetPromptRoleMeta,
+    isPresetPromptAttached,
     isPresetPromptDeleteOrDetachAllowed,
+    isPresetPromptToolCall,
     isPresetVuePromptGroupEnabled,
     renderNativePromptControlsHtml,
     renderPresetVueIcon,

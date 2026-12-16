@@ -60,24 +60,23 @@ async function runSilentExtensionUpdate() {
  * 没装柏宝库或它检查失败时,退回浏览器直接读 GitHub 上的 manifest。
  */
 async function detectExtensionUpdate() {
-    const backend = await fetchBaibaokuExtensionVersion();
-    const backendReliable = Boolean(backend?.currentCommitHash) && !backend.baibaoku?.remoteCheckFailed;
-    const remoteVersion = backendReliable ? backend.baibaoku?.remoteManifest?.version : null;
-    if (remoteVersion) {
-        return isVersionGreater(remoteVersion, CURRENT_VERSION);
-    }
-    if (backendReliable && backend.isUpToDate !== false) {
-        return false;
-    }
-
     try {
         return isVersionGreater(await fetchRemoteManifestVersion(), CURRENT_VERSION);
-    } catch (error) {
-        // 浏览器连不上 GitHub,但服务器已经确认远端有新提交
-        if (backendReliable) {
+    } catch (manifestError) {
+        const backend = await fetchBaibaokuExtensionVersion();
+        const backendReliable = Boolean(backend?.currentCommitHash) && !backend.baibaoku?.remoteCheckFailed;
+        const remoteVersion = backendReliable ? backend.baibaoku?.remoteManifest?.version : null;
+
+        if (remoteVersion) {
+            return isVersionGreater(remoteVersion, CURRENT_VERSION);
+        }
+
+        // 浏览器连不上 GitHub 时,若当前 Git 远端已有新提交,仍允许提示更新。
+        if (backendReliable && backend.isUpToDate === false) {
             return true;
         }
-        throw error;
+
+        throw manifestError;
     }
 }
 
@@ -99,7 +98,7 @@ async function fetchBaibaokuExtensionVersion() {
 }
 
 async function fetchRemoteManifestVersion() {
-    const remoteManifestUrl = `https://raw.githubusercontent.com/baibai-git/SillyTavern-Mobile-Resize-Guard/main/manifest.json?t=${Date.now()}`;
+    const remoteManifestUrl = `https://raw.githubusercontent.com/nfmtZXNF/baibaitt/main/manifest.json?t=${Date.now()}`;
     const remoteManifestResponse = await fetch(remoteManifestUrl, { cache: 'no-store' });
     if (!remoteManifestResponse.ok) {
         throw new Error(`Failed to fetch remote manifest: ${remoteManifestResponse.statusText}`);
@@ -108,17 +107,53 @@ async function fetchRemoteManifestVersion() {
     return remoteManifest.version;
 }
 
+function parseComparableVersion(value) {
+    const normalized = String(value || '').trim().replace(/^v/i, '').split('+')[0];
+    const dashIndex = normalized.indexOf('-');
+    const core = dashIndex >= 0 ? normalized.slice(0, dashIndex) : normalized;
+    const prerelease = dashIndex >= 0 ? normalized.slice(dashIndex + 1) : '';
+    return {
+        core: core.split('.').map(part => {
+            const number = Number(part);
+            return Number.isFinite(number) ? number : 0;
+        }),
+        prerelease: prerelease ? prerelease.split('.') : [],
+    };
+}
+
+function comparePrereleaseIdentifiers(left, right) {
+    const leftNumeric = /^\d+$/.test(left);
+    const rightNumeric = /^\d+$/.test(right);
+
+    if (leftNumeric && rightNumeric) {
+        return Number(left) - Number(right);
+    }
+    if (leftNumeric !== rightNumeric) {
+        return leftNumeric ? -1 : 1;
+    }
+    return left === right ? 0 : (left < right ? -1 : 1);
+}
+
 function isVersionGreater(v1, v2) {
     if (!v1 || !v2) return false;
-    const parts1 = v1.split('-')[0].split('.').map(Number);
-    const parts2 = v2.split('-')[0].split('.').map(Number);
+    const left = parseComparableVersion(v1);
+    const right = parseComparableVersion(v2);
 
-    for (let i = 0; i < Math.max(parts1.length, parts2.length); i++) {
-        const p1 = parts1[i] || 0;
-        const p2 = parts2[i] || 0;
-        if (p1 > p2) return true;
-        if (p1 < p2) return false;
+    for (let i = 0; i < Math.max(left.core.length, right.core.length); i++) {
+        const difference = (left.core[i] || 0) - (right.core[i] || 0);
+        if (difference !== 0) return difference > 0;
     }
+
+    if (left.prerelease.length === 0 && right.prerelease.length > 0) return true;
+    if (left.prerelease.length > 0 && right.prerelease.length === 0) return false;
+
+    for (let i = 0; i < Math.max(left.prerelease.length, right.prerelease.length); i++) {
+        if (left.prerelease[i] === undefined) return false;
+        if (right.prerelease[i] === undefined) return true;
+        const difference = comparePrereleaseIdentifiers(left.prerelease[i], right.prerelease[i]);
+        if (difference !== 0) return difference > 0;
+    }
+
     return false;
 }
 

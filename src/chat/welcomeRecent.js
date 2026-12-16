@@ -3,9 +3,18 @@ import { t } from '@sillytavern/scripts/i18n';
 import { WELCOME_PANEL_SELECTOR, WELCOME_RECENT_CHAT_ACTION_SELECTOR, WELCOME_RECENT_CHAT_DIRECT_OPEN_CURRENT_HANDLER_KEY, WELCOME_RECENT_CHAT_DIRECT_OPEN_HANDLER_KEY, WELCOME_RECENT_CHAT_SELECTOR } from './constants.js';
 import { createOrEditCharacter, unshallowCharacter } from './hostAliases.js';
 import { LOG_PREFIX, extensionState, settings } from './state.js';
+import { isTauriTavernHost } from '../features/ttCompat.js';
 
 function applyWelcomeRecentChatDirectOpenOptimization() {
     const existingHandler = extensionState[WELCOME_RECENT_CHAT_DIRECT_OPEN_HANDLER_KEY];
+
+    if (isTauriTavernHost()) {
+        if (typeof existingHandler === 'function') {
+            document.removeEventListener('click', existingHandler, true);
+        }
+        delete extensionState[WELCOME_RECENT_CHAT_DIRECT_OPEN_HANDLER_KEY];
+        return;
+    }
 
     if (existingHandler?.[WELCOME_RECENT_CHAT_DIRECT_OPEN_CURRENT_HANDLER_KEY]) {
         return;
@@ -25,7 +34,7 @@ function applyWelcomeRecentChatDirectOpenOptimization() {
 }
 
 function handleWelcomeRecentChatDirectOpenClick(event) {
-    if (!settings.welcomeRecentChatDirectOpenEnabled) {
+    if (isTauriTavernHost() || !settings.welcomeRecentChatDirectOpenEnabled) {
         return;
     }
 

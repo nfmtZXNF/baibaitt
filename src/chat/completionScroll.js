@@ -3,9 +3,10 @@ import { LONG_CHAT_DOM_RENDER_SCROLL_BOTTOM_SETTLE_MS, LONG_CHAT_DOM_RENDER_SCRO
 import { applyLongChatDomRenderOptimizationStyle, ensureLongChatDomRenderBottomAnchor, getLongChatDomRenderLatestMessageElement, getLongChatDomRenderLatestMessageStartScrollTop, isLongChatDomRenderAtBottom, removeLongChatDomRenderBottomAnchor } from './longChatRender.js';
 import { extensionState, settings } from './state.js';
 import { isWelcomePageDisplayed } from './welcomeRecent.js';
+import { isTauriTavernHost } from '../features/ttCompat.js';
 
 function applyMessageCompletionScrollToMiddle() {
-    if (settings.messageCompletionScrollToMiddleEnabled === false) {
+    if (isTauriTavernHost() || settings.messageCompletionScrollToMiddleEnabled === false) {
         removeMessageCompletionScrollToMiddle();
         return;
     }

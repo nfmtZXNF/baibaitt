@@ -17,7 +17,7 @@ import { LOG_PREFIX, extensionState, settings } from './state.js';
 import { fastRefreshPromptManagerTokensAfterContextChange, flushPromptManagerTokenRefreshIfPendingVisible, getOpenAITokenizerBulkCountsUsingCache, getPromptManagerTokenRefreshQueueState, getPromptManagerTokenRefreshSignature, handlePresetVuePromptRangeSelectionDelegatedClick, isOpenAITokenizerBulkEnabled, isPromptManagerTokenPanelVisible, markPromptManagerTokensPending, normalizeOpenAITokenizerPromptManagerCount, schedulePromptManagerTokenDisplayUpdate } from './tokenizer.js';
 import { escapeCssSelectorValue, isPresetGenerationActive, isPresetGroupingEnabled } from './util.js';
 import { getPresetVuePromptListManagerState, getPromptManagerListElement, installPresetVuePromptListManager, installPresetVuePromptListRenderPatch, isPresetVuePromptListManagerActive, removePresetVuePromptListRenderPatch, syncPresetVuePromptListManagerState } from './vueList.js';
-import { isPresetPromptDeleteOrDetachAllowed, renderNativePromptControlsHtml } from './vueRender.js';
+import { formatPresetPromptAttachedLabel, getPresetPromptRoleMeta, isPresetPromptAttached, isPresetPromptDeleteOrDetachAllowed, renderNativePromptControlsHtml } from './vueRender.js';
 
 function applyPresetSwitchOptimization() {
     if (!settings.presetSwitchOptimizationEnabled) {
@@ -788,10 +788,12 @@ async function renderPromptManagerListItemsFast({ skipVueSyncIfCurrentCycle = fa
 
         const calculatedTokens = tokens ? tokens : '-';
         const canDelete = isPresetPromptDeleteOrDetachAllowed(prompt);
-        const canEdit = FORCE_EDIT_PROMPTS.has(prompt.identifier) || !prompt.marker;
-        const canToggle = prompt.marker && !FORCE_TOGGLE_PROMPTS.has(prompt.identifier)
-            ? false
-            : !toggleDisabled.has(prompt.identifier);
+        const canEdit = promptManager.isPromptEditAllowed?.(prompt)
+            ?? (FORCE_EDIT_PROMPTS.has(prompt.identifier) || !prompt.marker);
+        const canToggle = promptManager.isPromptToggleAllowed?.(prompt)
+            ?? (prompt.marker && !FORCE_TOGGLE_PROMPTS.has(prompt.identifier)
+                ? false
+                : !toggleDisabled.has(prompt.identifier));
         // 切换优化的快速刷新只在「未开启分组」时走到这里(分组开启会在上面委派给 Vue 后 return)。
         // 渲染 ST 原生平铺菜单,而非收缩菜单——收缩菜单是预设分组专属。
         const controlsHtml = renderNativePromptControlsHtml({
@@ -834,18 +836,16 @@ function renderPromptManagerListRow({
 }) {
     const encodedId = escapeHtml(prompt.identifier);
     const encodedName = escapeHtml(prompt.name ?? '');
+    const isAttachedPrompt = isPresetPromptAttached(prompt);
     const isMarkerPrompt = prompt.marker && prompt.injection_position !== INJECTION_POSITION.ABSOLUTE;
     const isSystemPrompt = !prompt.marker && prompt.system_prompt && prompt.injection_position !== INJECTION_POSITION.ABSOLUTE && !prompt.forbid_overrides;
     const isImportantPrompt = !prompt.marker && prompt.system_prompt && prompt.injection_position !== INJECTION_POSITION.ABSOLUTE && prompt.forbid_overrides;
-    const isUserPrompt = !prompt.marker && !prompt.system_prompt && prompt.injection_position !== INJECTION_POSITION.ABSOLUTE;
+    const isUserPrompt = !prompt.marker && !prompt.system_prompt && prompt.injection_position !== INJECTION_POSITION.ABSOLUTE && !isAttachedPrompt;
     const isInjectionPrompt = prompt.injection_position === INJECTION_POSITION.ABSOLUTE;
-    const iconLookup = prompt.role === 'system' && (prompt.marker || prompt.system_prompt) ? '' : prompt.role;
-    const promptRoles = {
-        assistant: { roleIcon: 'fa-robot', roleTitle: 'Prompt will be sent as Assistant' },
-        user: { roleIcon: 'fa-user', roleTitle: 'Prompt will be sent as User' },
-    };
-    const roleIcon = promptRoles[iconLookup]?.roleIcon || '';
-    const roleTitle = promptRoles[iconLookup]?.roleTitle || '';
+    const role = getPresetPromptRoleMeta(prompt);
+    const roleIcon = role?.roleIcon || '';
+    const roleTitle = role?.roleTitle || '';
+    const roleName = role?.role || '';
 
     return `
         <li class="${prefix}prompt_manager_prompt ${draggableClass} ${enabledClass} ${markerClass} ${importantClass}" data-pm-identifier="${encodedId}">
@@ -856,9 +856,11 @@ function renderPromptManagerListRow({
                 ${isImportantPrompt ? '<span class="fa-fw fa-solid fa-star" title="Important Prompt"></span>' : ''}
                 ${isUserPrompt ? '<span class="fa-fw fa-solid fa-asterisk" title="Preset Prompt"></span>' : ''}
                 ${isInjectionPrompt ? '<span class="fa-fw fa-solid fa-syringe" title="In-Chat Injection"></span>' : ''}
+                ${isAttachedPrompt ? '<span class="fa-fw fa-solid fa-paperclip" title="Attached to Existing Message"></span>' : ''}
                 ${promptManager.isPromptInspectionAllowed?.(prompt) ? `<a title="${encodedName}" class="prompt-manager-inspect-action">${encodedName}</a>` : `<span title="${encodedName}">${encodedName}</span>`}
-                ${roleIcon ? `<span data-role="${escapeHtml(prompt.role)}" class="fa-xs fa-solid ${roleIcon}" title="${roleTitle}"></span>` : ''}
+                ${roleIcon ? `<span data-role="${escapeHtml(roleName)}" class="fa-xs fa-solid ${roleIcon}" title="${roleTitle}"></span>` : ''}
                 ${isInjectionPrompt ? `<small class="prompt-manager-injection-depth">@ ${escapeHtml(prompt.injection_depth?.toString?.() ?? '')}</small>` : ''}
+                ${isAttachedPrompt ? `<small class="prompt-manager-injection-depth">${escapeHtml(formatPresetPromptAttachedLabel(prompt))}</small>` : ''}
                 ${isOverriddenPrompt ? '<small class="fa-solid fa-address-card prompt-manager-overridden" title="Pulled from a character card"></small>' : ''}
             </span>
             <span>

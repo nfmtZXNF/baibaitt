@@ -6,6 +6,7 @@ import { BAIBAOKU_EARLY_BRIDGE_KEY, BAIBAOKU_THEME_COLOR_BINDINGS, BAIBAOKU_THEM
 import { syncCustomCssStateFromSettings } from './customCss.js';
 import { getFetchRequestMethod, getFetchRequestUrl, isFetchRequest } from './gzipHook.js';
 import { extensionState, settings } from './state.js';
+import { isTauriTavernHost } from './ttCompat.js';
 const baibaokuThemePageCache = new Map();
 
 function getBaibaokuEarlyBridge() {
@@ -563,7 +564,7 @@ function beginThemeApplyReflowGuardWindow() {
     // 整套主题切换守卫(reflow 缓存、scrollTop 延迟写、printCharacters 取消、
     // 头像重扫推迟)统一挂在“切换美化优化”开关下:关闭即完全原生行为。
     // 窗口从不开启时,prototype 补丁也不会安装。
-    if (!settings.customCssShadowPropertyEnabled) {
+    if (isTauriTavernHost() || !settings.customCssShadowPropertyEnabled) {
         return;
     }
 

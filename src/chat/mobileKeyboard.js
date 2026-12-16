@@ -1,8 +1,13 @@
 import { isMobile } from '@sillytavern/scripts/RossAscends-mods';
 import { CHAT_MESSAGE_EDIT_SELECTOR, MOBILE_AUTO_KEYBOARD_DIRECT_FOCUS_WINDOW_MS, MOBILE_AUTO_KEYBOARD_FOCUS_PATCH_KEY, MOBILE_AUTO_KEYBOARD_HANDLER_KEY, MOBILE_AUTO_KEYBOARD_JQUERY_FOCUS_PATCH_KEY, MOBILE_AUTO_KEYBOARD_JQUERY_TRIGGER_PATCH_KEY, MOBILE_AUTO_KEYBOARD_TARGET_SELECTOR, MOBILE_CHAT_ENTRY_KEYBOARD_TARGET_SELECTOR, MOBILE_DIRECT_KEYBOARD_TARGET_SELECTOR, MOBILE_MESSAGE_EDIT_CARET_CONTEXT_LINES, MOBILE_MESSAGE_EDIT_CARET_VISIBLE_PADDING, MOBILE_MESSAGE_EDIT_EDITOR_SCROLL_INTENT_MS, MOBILE_MESSAGE_EDIT_SCROLL_RESTORE_DELAYS, MOBILE_MESSAGE_EDIT_SCROLL_RESTORE_TOLERANCE, MOBILE_MESSAGE_EDIT_SCROLL_TOP_PATCH_KEY, MOBILE_MESSAGE_EDIT_SELECTOR } from './constants.js';
 import { LOG_PREFIX, extensionState, settings } from './state.js';
+import { isTauriTavernHost } from '../features/ttCompat.js';
 
 function applyMobileAutoKeyboardSuppression() {
+    if (isTauriTavernHost()) {
+        return;
+    }
+
     patchMobileAutoKeyboardFocus();
     patchMobileAutoKeyboardJQueryFocus();
 
@@ -774,7 +779,7 @@ function getActiveMobileMessageEditScrollGuard() {
 }
 
 function isMobileMessageEditScrollGuardEnabled() {
-    return Boolean(settings.mobileMessageEditScrollGuardEnabled);
+    return !isTauriTavernHost() && Boolean(settings.mobileMessageEditScrollGuardEnabled);
 }
 
 function patchMobileAutoKeyboardFocus() {
@@ -958,7 +963,8 @@ function blurMobileAutoKeyboardTarget(target) {
 
 function shouldSuppressMobileAutoKeyboardFocus(element) {
     return Boolean(
-        isMobile()
+        !isTauriTavernHost()
+        && isMobile()
         && element instanceof HTMLElement
         && isMobileAutoKeyboardSuppressionTarget(element)
         && !isRecentMobileAutoKeyboardDirectFocusIntent(element),
