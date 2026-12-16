@@ -161,18 +161,23 @@ test('TT host does not install legacy welcome recent-chat interception', async (
     assert.equal(extensionState.handler, undefined);
 });
 
-test('TT host uses the native regex UI instead of the legacy replacement editor', async () => {
+test('TT host keeps Baibao regex grouping and its Vue list manager enabled', async () => {
     let clicks = 0;
     const document = {
         addEventListener(type) { if (type === 'click') clicks += 1; },
         removeEventListener() {},
     };
-    const context = vm.createContext({ document, console: { debug() {} } });
+    const context = vm.createContext({
+        document: { ...document, visibilityState: 'visible', querySelector: () => null },
+        window: { addEventListener() {} },
+        console: { debug() {} },
+    });
     context.__TAURITAVERN_HOST__ = { platform: 'windows', kind: 'desktop' };
     const ttCompat = await loadModule('features/ttCompat.js', context, {});
     const installs = { vue: 0, observer: 0 };
+    const noop = () => {};
     const regexQuickOps = await loadModule('features/regexQuickOps.js', context, {
-        '@sillytavern/script': { event_types: {}, eventSource: {} },
+        '@sillytavern/script': { event_types: {}, eventSource: { on() {}, removeListener() {} } },
         '@sillytavern/scripts/extensions': {},
         '@sillytavern/scripts/extensions/regex/engine': {},
         '@sillytavern/scripts/i18n': { t: value => value },
@@ -190,20 +195,65 @@ test('TT host uses the native regex UI instead of the legacy replacement editor'
         },
         './regexEditor.js': {},
         './regexGroupOps.js': {},
-        './regexGroups.js': {},
-        './regexImport.js': {},
-        './regexNative.js': {},
-        './regexPending.js': {},
+        './regexGroups.js': { installRegexPresetGroupPortabilityHandlers: noop },
+        './regexImport.js': { installOptimizedRegexImportHandler: noop, removeOptimizedRegexImportHandler: noop },
+        './regexNative.js': { scheduleNativeRegexSortableGuard: noop },
+        './regexPending.js': { installRegexPendingChangesLifecycleGuard: noop },
         './regexVue.js': {
             installRegexVueManager: () => { installs.vue += 1; },
+            installRegexVueManagerActionHandler: noop,
+            installRegexVueNativeRenderGuard: noop,
+            installRegexVuePresetRenameHandler: noop,
+            installRegexVueScopedContextHandler: noop,
             isRegexVueManagerActive: () => false,
+            removeRegexVueManager: noop,
         },
         './state.js': { extensionState: {}, settings: { regexQuickOperationOptimizationEnabled: true }, LOG_PREFIX: '[test]' },
         './ttCompat.js': ttCompat,
     });
     regexQuickOps.applyRegexQuickOperationOptimization();
-    assert.equal(clicks, 0);
-    assert.equal(installs.vue, 0);
+    assert.ok(clicks >= 1);
+    assert.equal(installs.vue, 1);
+});
+
+test('TT regex changes refresh mounted chat content instead of reloading the whole chat', async () => {
+    const calls = { refresh: 0, reload: 0, emits: [] };
+    const context = vm.createContext({
+        __TAURITAVERN_HOST__: { platform: 'android', kind: 'mobile' },
+        console: { debug() {} },
+    });
+    const ttCompat = await loadModule('features/ttCompat.js', context, {
+    });
+    const regexPending = await loadModule('features/regexPending.js', context, {
+        '@sillytavern/script': {
+            characters: [{ avatar: 'char.png' }],
+            eventSource: { emit: async (event, payload) => { calls.emits.push([event, payload]); } },
+            event_types: { CHAT_CHANGED: 'chat-changed', CHAT_LOADED: 'chat-loaded' },
+            getCurrentChatId: () => 'chat-a',
+            reloadCurrentChat: async () => { calls.reload += 1; },
+            refreshChatContent: async () => { calls.refresh += 1; },
+            saveSettings: async () => {},
+            this_chid: 0,
+        },
+        '@sillytavern/scripts/extensions': { extension_settings: {}, writeExtensionField: async () => {} },
+        '@sillytavern/scripts/extensions/regex/engine': { SCRIPT_TYPES: {} },
+        '@sillytavern/scripts/i18n': { t: value => value },
+        '@sillytavern/scripts/preset-manager': {},
+        './constants.js': {},
+        './regexGroups.js': {},
+        './regexQuickOps.js': { getRegexQuickOperationState: () => ({}) },
+        './state.js': { settings: {}, LOG_PREFIX: '[test]' },
+        './ttCompat.js': ttCompat,
+    });
+
+    await regexPending.reloadCurrentChatForRegexChange();
+
+    assert.equal(calls.refresh, 1);
+    assert.equal(calls.reload, 0);
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.emits)), [
+        ['chat-changed', 'chat-a'],
+        ['chat-loaded', { detail: { id: 0, character: { avatar: 'char.png' } } }],
+    ]);
 });
 
 test('TT prompt role metadata includes tool calls, results, definitions and attachments', async () => {

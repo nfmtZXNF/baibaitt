@@ -3,9 +3,9 @@
     "loading_order": -1000,
     "requires": [],
     "optional": [],
-    "js": "dist/index.js?ver=1.2.1-tt.4",
-    "author": "柏柏；一亿三千万（TauriTavern 适配）",
-    "version": "1.2.1-tt.4",
+    "js": "dist/index.js?ver=1.2.1-tt.5",
+    "author": "柏柏 & 一亿三千万（TauriTavern 适配）",
+    "version": "1.2.1-tt.5",
     "homePage": "https://github.com/nfmtZXNF/baibaitt",
     "auto_update": false
 }

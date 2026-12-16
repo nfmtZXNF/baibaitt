@@ -1,4 +1,5 @@
-import { characters, getCurrentChatId, reloadCurrentChat, saveSettings, this_chid } from '@sillytavern/script';
+import * as scriptModule from '@sillytavern/script';
+import { characters, eventSource, event_types, getCurrentChatId, reloadCurrentChat, saveSettings, this_chid } from '@sillytavern/script';
 import { extension_settings, writeExtensionField } from '@sillytavern/scripts/extensions';
 import { getCurrentPresetAPI as getRegexCurrentPresetAPI, getCurrentPresetName as getRegexCurrentPresetName, SCRIPT_TYPES as REGEX_SCRIPT_TYPES } from '@sillytavern/scripts/extensions/regex/engine';
 import { t } from '@sillytavern/scripts/i18n';
@@ -7,6 +8,7 @@ import { LOG_PREFIX, REGEX_CHAT_RELOAD_VISIBILITY_CHECK_DELAY_MS, REGEX_CHAT_REL
 import { createPendingCurrentRegexPresetGroupSaveEntry, getRegexGroupScopeKey } from './regexGroups.js';
 import { getRegexQuickOperationState } from './regexQuickOps.js';
 import { settings } from './state.js';
+import { isTauriTavernHost } from './ttCompat.js';
 
 async function saveRegexScriptList(scriptType, scripts) {
     markRegexScriptListSavePending(scriptType, scripts);
@@ -421,9 +423,30 @@ function isRegexReloadVisibilityElementVisible(element) {
 }
 
 async function reloadCurrentChatForRegexChange() {
-    if (getCurrentChatId()) {
-        await reloadCurrentChat();
+    if (!getCurrentChatId()) {
+        return;
     }
+
+    const refreshChatContent = scriptModule.refreshChatContent;
+
+    if (isTauriTavernHost() && typeof refreshChatContent === 'function') {
+        await refreshChatContent();
+
+        const chatId = getCurrentChatId();
+        if (!chatId) {
+            return;
+        }
+
+        await eventSource.emit(event_types.CHAT_CHANGED, chatId);
+        if (this_chid !== undefined) {
+            await eventSource.emit(event_types.CHAT_LOADED, {
+                detail: { id: this_chid, character: characters[Number(this_chid)] },
+            });
+        }
+        return;
+    }
+
+    await reloadCurrentChat();
 }
 
 export {

@@ -2,7 +2,7 @@
 
 柏宝箱是一个 SillyTavern 第三方扩展，主要用来缓解移动端、长聊天、海量角色/正则/预设场景下的卡顿。它会在不改变 SillyTavern 原有使用方式的前提下，接管部分高开销的列表渲染、接口请求、编辑器和滚动行为。
 
-当前版本：`1.2.1-tt.4`（TauriTavern 适配版）
+当前版本：`1.2.1-tt.5`（TauriTavern 适配版）
 
 ## TauriTavern 适配说明
 
@@ -21,7 +21,7 @@ https://github.com/nfmtZXNF/baibaitt
 - 手动保存预设时会重新采集新建条目的分组归属，避免分组丢失。
 - TauriTavern 虚拟化聊天由宿主管理，不使用旧版 SillyTavern 的底部锚点、长聊天 DOM 注入和编辑滚动补丁。
 - 手机端输入焦点交给 TauriTavern 原生输入焦点策略处理，避免拦截快捷回复和格式工具栏的键盘弹出。
-- 主页最近聊天、正则编辑器和正则刷新使用 TauriTavern 原生实现；适配版停用柏宝箱针对旧版页面的正则界面接管。
+- 主页最近聊天使用 TauriTavern 原生流程；正则列表保留柏宝箱分组、拖拽和快捷操作，正则编辑弹窗接入 TauriTavern 的 CodeMirror 与最大化处理，保存后使用 TauriTavern 的聊天内容刷新流程。
 - 主题切换时不缓存聊天区几何值，避免干扰 TauriTavern 聊天投影。
 - 内置更新检查指向本仓库。
 

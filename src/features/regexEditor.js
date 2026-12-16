@@ -10,6 +10,81 @@ import { appendOptimizedRegexScriptRow } from './regexImport.js';
 import { getRegexScriptListDefinitions } from './regexNative.js';
 import { allowRegexScriptTypeAfterEditSave, queueRegexChatReloadAfterPanelClose, saveRegexScriptList } from './regexPending.js';
 import { areRegexVueManagerTargetsReady, getRegexVueManagerState, isRegexVueManagerActive, syncRegexVueManagerAfterDataChange, syncRegexVueManagerState, updateRegexBulkControls } from './regexVue.js';
+import { isTauriTavernHost } from './ttCompat.js';
+
+const TAURI_REGEX_EDITOR_MAXIMIZE_FIELDS = Object.freeze([
+    { controlSelector: '.regex_replace_string', labelSelector: 'label[for="regex_replace_string"]', buttonSelector: '.regex_replace_string_maximize', idName: 'replace_string' },
+    { controlSelector: '.regex_trim_strings', labelSelector: 'label[for="regex_trim_strings"]', buttonSelector: '.regex_trim_strings_maximize', idName: 'trim_strings' },
+]);
+
+function bindTauriRegexEditorMaximizeTargets(editorHtml) {
+    if (!isTauriTavernHost()) {
+        return;
+    }
+
+    const editorId = uuidv4();
+
+    for (const field of TAURI_REGEX_EDITOR_MAXIMIZE_FIELDS) {
+        const targetId = `regex_editor_${field.idName}_${editorId}`;
+        const control = editorHtml.find(field.controlSelector);
+        const label = editorHtml.find(field.labelSelector);
+        const button = editorHtml.find(field.buttonSelector);
+
+        if (control.length !== 1 || label.length !== 1 || button.length !== 1) {
+            continue;
+        }
+
+        control.attr('id', targetId);
+        label.attr('for', targetId);
+        button.attr('data-for', targetId);
+    }
+}
+
+async function mountTauriRegexEditors(editorHtml) {
+    if (!isTauriTavernHost()) {
+        return [];
+    }
+
+    let codemirror;
+    try {
+        codemirror = await import('@sillytavern/scripts/tauri/codemirror-editor');
+    } catch {
+        return [];
+    }
+
+    if (typeof codemirror?.mountCodeMirrorEditor !== 'function') {
+        return [];
+    }
+
+    const sources = editorHtml.find('.regex_replace_string, .regex_trim_strings').get()
+        .filter(source => source instanceof HTMLTextAreaElement);
+    const editors = await Promise.all(sources.map(source => codemirror.mountCodeMirrorEditor(source, {
+        onChange: () => {
+            codemirror.getMountedCodeMirrorEditor?.(source)?.flush({ input: true });
+        },
+    }).catch(() => null)));
+
+    return editors.filter(Boolean);
+}
+
+async function openOptimizedRegexEditorPopup(editorHtml) {
+    bindTauriRegexEditorMaximizeTargets(editorHtml);
+    const popupResultPromise = callGenericPopup(editorHtml, POPUP_TYPE.CONFIRM, '', {
+        okButton: t`Save`,
+        cancelButton: t`Cancel`,
+        allowVerticalScrolling: true,
+    });
+    const editorsPromise = mountTauriRegexEditors(editorHtml);
+    const popupResult = await popupResultPromise;
+    const editors = await editorsPromise;
+
+    if (popupResult) {
+        editors.forEach(editor => editor.flush());
+    }
+    editors.forEach(editor => editor.destroy());
+
+    return popupResult;
+}
 
 async function openOptimizedRegexEditorForType(scriptType) {
     if (scriptType === REGEX_SCRIPT_TYPES.SCOPED && !canMoveRegexScriptsToType(scriptType)) {
@@ -59,11 +134,7 @@ async function openOptimizedRegexEditorWithScript(scriptType, script) {
     fillOptimizedRegexEditor(editorHtml, script);
     installOptimizedRegexEditorPreview(editorHtml);
 
-    const popupResult = await callGenericPopup(editorHtml, POPUP_TYPE.CONFIRM, '', {
-        okButton: t`Save`,
-        cancelButton: t`Cancel`,
-        allowVerticalScrolling: true,
-    });
+    const popupResult = await openOptimizedRegexEditorPopup(editorHtml);
 
     if (!popupResult) {
         return;
@@ -261,11 +332,7 @@ async function openOptimizedRegexEditor(row) {
     fillOptimizedRegexEditor(editorHtml, context.script);
     installOptimizedRegexEditorPreview(editorHtml);
 
-    const popupResult = await callGenericPopup(editorHtml, POPUP_TYPE.CONFIRM, '', {
-        okButton: t`Save`,
-        cancelButton: t`Cancel`,
-        allowVerticalScrolling: true,
-    });
+    const popupResult = await openOptimizedRegexEditorPopup(editorHtml);
 
     if (!popupResult) {
         return;

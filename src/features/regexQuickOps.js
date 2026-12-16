@@ -11,16 +11,8 @@ import { handleRegexQuickOperationClick, preventRegexQuickOperationEvent, schedu
 import { flushPendingRegexChanges, flushPendingRegexChatReload, hasPendingRegexChanges, markRegexGroupSettingsSavePending, removeRegexChatReloadVisibilityWatch, schedulePendingRegexChangesFlushCheck } from './regexPending.js';
 import { installRegexVueManager, isRegexVueManagerActive, removeRegexVueManager, scheduleRegexVueDataRefreshCheck, scheduleRegexVueManagerSync, syncRegexVuePresetListFromContext, syncRegexVueScopedListFromContext } from './regexVue.js';
 import { extensionState, settings } from './state.js';
-import { isTauriTavernHost } from './ttCompat.js';
 
 function applyRegexQuickOperationOptimization() {
-    if (isTauriTavernHost()) {
-        if (extensionState[REGEX_QUICK_OPERATION_HANDLER_KEY] || isRegexVueManagerActive()) {
-            removeRegexQuickOperationOptimization();
-        }
-        return;
-    }
-
     if (settings.regexQuickOperationOptimizationEnabled) {
         installRegexQuickOperationOptimization();
     } else {

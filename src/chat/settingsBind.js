@@ -181,19 +181,16 @@ function applyChatOptimizationCompatibilityIndicators(container) {
     }
 
     if (isTauriTavernHost()) {
-        const note = 'TauriTavern 已由宿主提供对应界面、滚动或输入焦点处理，适配版会自动停用这项旧版 SillyTavern 补丁以保持兼容。';
-        const options = [
-            ['#bai_bai_toolkit_welcome_recent_chat_direct_open_enabled', '（TauriTavern 已原生支持）'],
-            ['#bai_bai_toolkit_long_chat_dom_render_optimization_enabled', '（由 TauriTavern 处理）'],
-            ['#bai_bai_toolkit_message_completion_scroll_to_middle_enabled', '（由 TauriTavern 处理）'],
-            ['#bai_bai_toolkit_mobile_auto_keyboard_suppression_enabled', '（由 TauriTavern 处理）'],
-            ['#bai_bai_toolkit_mobile_message_edit_scroll_guard_enabled', '（由 TauriTavern 处理）'],
-            ['#bai_bai_toolkit_regex_quick_operation_enabled', '（使用 TauriTavern 原生正则界面）'],
-            ['#bai_bai_toolkit_streaming_regex_defer_enabled', '（TT 无柏宝库正则桥接）'],
+        const hostManagedOptions = [
+            '#bai_bai_toolkit_welcome_recent_chat_direct_open_enabled',
+            '#bai_bai_toolkit_long_chat_dom_render_optimization_enabled',
+            '#bai_bai_toolkit_message_completion_scroll_to_middle_enabled',
+            '#bai_bai_toolkit_mobile_auto_keyboard_suppression_enabled',
+            '#bai_bai_toolkit_mobile_message_edit_scroll_guard_enabled',
         ];
 
-        for (const [selector, badge] of options) {
-            markSettingCompatibility(container, selector, badge, true, note);
+        for (const selector of hostManagedOptions) {
+            container.find(selector).closest('label').remove();
         }
     }
 }
